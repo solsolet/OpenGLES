@@ -18,6 +18,10 @@ class Model(
     var ebo: Int? = null
     var vertexCount: Int = vertices.size / 6
     var indexCount: Int? = indices?.size
+    var textureId: Int = 0
+    var texturePath: String = ""
+    // Cavall fill de pilota
+    var parent: Model? = null
 
     fun modelMatrix(): FloatArray {
         Matrix.setIdentityM(modelMatrix, 0)
@@ -27,6 +31,14 @@ class Model(
         Matrix.rotateM(modelMatrix, 0, rotationDeg[2], 0f, 0f, 1f)
         Matrix.scaleM(modelMatrix, 0, scale[0], scale[1], scale[2])
         return modelMatrix
+    }
+
+    fun worldMatrix(): FloatArray {
+        val local = modelMatrix()
+        val p = parent ?: return local
+        val result = FloatArray(16)
+        Matrix.multiplyMM(result, 0, p.worldMatrix(), 0, local, 0)
+        return result
     }
 
     fun setPosition(x: Float, y: Float, z: Float = 0f) { position[0] = x; position[1] = y; position[2] = z }
@@ -47,6 +59,6 @@ class Model(
     }
 
     companion object {
-        const val FLOATS_PER_VERTEX = 6
+        const val FLOATS_PER_VERTEX = 8 //era 6
     }
 }

@@ -5,32 +5,39 @@ import android.opengl.GLSurfaceView
 import android.opengl.Matrix
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
+import android.content.Context
+import android.graphics.BitmapFactory
+import android.opengl.GLUtils
 
 class MyRendererGL30(
-    private val scene: Scene
+    private val scene: Scene,
+    private val context: Context    // necessari per obrir assets (textures)
 ) : GLSurfaceView.Renderer {
 
     private var programId = 0
     private var mvpLocation = 0
+    private var textureLocation = 0
     private var glReady = false
     private var lastFrameNanos: Long = 0
-
     private val mvpMatrix = FloatArray(16)
 
     override fun onSurfaceCreated(glUnused: GL10?, config: EGLConfig?) {
-        GLES30.glClearColor(0f, 0f, 0f, 1f)
-        GLES30.glEnable(GLES30.GL_DEPTH_TEST)
-        GLES30.glEnable(GLES30.GL_CULL_FACE)
+        GLES30.glClearColor(0f, 0f, 0f, 1f) // fons gris fosc
+        GLES30.glEnable(GLES30.GL_DEPTH_TEST)                   // z-buffer: no dibuixa el que queda darrere
+        GLES30.glEnable(GLES30.GL_CULL_FACE)                    // descarta cares posteriors (optimització)
         GLES30.glCullFace(GLES30.GL_BACK)
 
         programId = buildProgram()
+        // Resetegem els handles GL per si la surface es recrea (rotació de pantalla, etc.)
         scene.getModels().forEach { it.resetHandles() }
         glReady = true
         lastFrameNanos = System.nanoTime()
     }
 
     override fun onSurfaceChanged(glUnused: GL10?, width: Int, height: Int) {
+        // Adaptem el viewport a la mida real de la pantalla
         GLES30.glViewport(0, 0, width, height)
+        // La càmera necessita l'aspect ratio per no distorsionar la projecció
         scene.camera.updateViewport(width, height)
     }
 
@@ -40,6 +47,7 @@ class MyRendererGL30(
         lastFrameNanos = now
 
         scene.gameLoop?.invoke(deltaTime)
+        // Puja a GPU qualsevol model que s'haja afegit des de l'últim frame
         uploadPending()
 
         GLES30.glClear(GLES30.GL_COLOR_BUFFER_BIT or GLES30.GL_DEPTH_BUFFER_BIT)
@@ -47,16 +55,28 @@ class MyRendererGL30(
 
         val vp = scene.camera.viewProjectionMatrix()
 
+        // Dibuixar cada model
         scene.getModels().forEach { model ->
+            // Assegura que el model té VBO/EBO/textura carregats a GPU
             ensureBuffers(model)
-            Matrix.multiplyMM(mvpMatrix, 0, vp, 0, model.modelMatrix(), 0)
+
+            // MVP = Projection × View × World
+            // worldMatrix() ja inclou la jerarquia (parent × local)
+            Matrix.multiplyMM(mvpMatrix, 0, vp, 0, model.worldMatrix(), 0)
             GLES30.glUniformMatrix4fv(mvpLocation, 1, false, mvpMatrix, 0)
+            // Add texture
+            GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
+            GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, model.textureId)
+            GLES30.glUniform1i(textureLocation, 0)  // Li diem al shader que "uTexture" llegesca de la unitat 0
+
             GLES30.glBindVertexArray(model.vao)
 
             val indices = model.indexCount
             if (indices != null) {
+                // Dibuix amb índexs (EBO): reutilitza vèrtexs compartits
                 GLES30.glDrawElements(GLES30.GL_TRIANGLES, indices, GLES30.GL_UNSIGNED_INT, 0)
             } else {
+                // Dibuix sense índexs: vèrtexs consecutius
                 GLES30.glDrawArrays(GLES30.GL_TRIANGLES, 0, model.vertexCount)
             }
         }
@@ -72,7 +92,7 @@ class MyRendererGL30(
 
     private fun ensureBuffers(model: Model) {
         if (!glReady) return
-        if (model.vao != 0) return
+        if (model.vao != 0) return  // si ja pujat, no cal fer res -> eixim
 
         val vao = IntArray(1)
         val vbo = IntArray(1)
@@ -81,9 +101,11 @@ class MyRendererGL30(
         GLES30.glGenVertexArrays(1, vao, 0)
         GLES30.glGenBuffers(1, vbo, 0)
 
+        // Lligar el VAO: a partir d'ara tot el que configurem queda guardat en ell
         GLES30.glBindVertexArray(vao[0])
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, vbo[0])
 
+        // Copiar els vèrtexs de RAM (CPU) a VRAM (GPU)
         val vertexBuffer = java.nio.ByteBuffer
             .allocateDirect(model.vertices.size * Float.SIZE_BYTES)
             .order(java.nio.ByteOrder.nativeOrder())
@@ -94,17 +116,26 @@ class MyRendererGL30(
             GLES30.GL_ARRAY_BUFFER,
             model.vertices.size * Float.SIZE_BYTES,
             vertexBuffer,
-            GLES30.GL_STATIC_DRAW
+            GLES30.GL_STATIC_DRAW   // les dades no canviaran (model estàtic)
         )
 
+        // stride = bytes entre l'inici d'un vèrtex i el següent
+        // Cada vèrtex: [X,Y,Z, NX,NY,NZ, U,V] = 8 floats × 4 bytes = 32 bytes
         val stride = Model.FLOATS_PER_VERTEX * Float.SIZE_BYTES
 
+        // location 0 → posició (3 floats, offset 0 bytes)
         GLES30.glEnableVertexAttribArray(0)
         GLES30.glVertexAttribPointer(0, 3, GLES30.GL_FLOAT, false, stride, 0)
 
+        // location 1 → normal (3 floats, offset 12 bytes = 3 floats × 4)
         GLES30.glEnableVertexAttribArray(1)
         GLES30.glVertexAttribPointer(1, 3, GLES30.GL_FLOAT, false, stride, 3 * Float.SIZE_BYTES)
 
+        // location 2 → UV (2 floats, offset 24 bytes = 6 floats × 4)
+        GLES30.glEnableVertexAttribArray(2)
+        GLES30.glVertexAttribPointer(2, 2, GLES30.GL_FLOAT, false, stride, 6 * Float.SIZE_BYTES)
+
+        // EBO (índexs)
         val indices = model.indices
         val indexCount = indices?.size
         val eboId: Int? = if (indices != null) {
@@ -124,14 +155,44 @@ class MyRendererGL30(
             ebo[0]
         } else null
 
+        // Deslligar el VAO (bona pràctica: evita modificacions accidentals)
         GLES30.glBindVertexArray(0)
         GLES30.glBindBuffer(GLES30.GL_ARRAY_BUFFER, 0)
 
+        // Guardar els handles al model
         model.vao = vao[0]
         model.vbo = vbo[0]
         model.ebo = eboId
         model.vertexCount = model.vertices.size / Model.FLOATS_PER_VERTEX
         model.indexCount = indexCount
+
+        // Textura: es carrega aquí (dins del GL thread) perquè glGenTextures necessita context GL actiu
+        if (model.texturePath.isNotEmpty() && model.textureId == 0) {
+            model.textureId = loadTexture(model.texturePath)
+        }
+    }
+
+    private fun loadTexture(assetPath: String): Int {
+        val texIds = IntArray(1)
+        GLES30.glGenTextures(1, texIds, 0)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, texIds[0])
+
+        // Filtrat: GL_LINEAR_MIPMAP_LINEAR = trilineal (suau a totes les distàncies)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MIN_FILTER, GLES30.GL_LINEAR_MIPMAP_LINEAR)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_MAG_FILTER, GLES30.GL_LINEAR)
+        // Wrapping: si UV > 1.0, la textura es repeteix
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_S, GLES30.GL_REPEAT)
+        GLES30.glTexParameteri(GLES30.GL_TEXTURE_2D, GLES30.GL_TEXTURE_WRAP_T, GLES30.GL_REPEAT)
+
+        // Carregar la imatge des d'assets/ com a Bitmap d'Android
+        val bitmap = BitmapFactory.decodeStream(context.assets.open(assetPath))
+        // GLUtils.texImage2D és la forma Android de cridar glTexImage2D amb un Bitmap
+        GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bitmap, 0)
+        // Generar mipmaps (versions reduïdes per a quan el model es veu de lluny)
+        GLES30.glGenerateMipmap(GLES30.GL_TEXTURE_2D)
+        bitmap.recycle()    // alliberar memòria RAM; ja no cal, la còpia és a VRAM
+
+        return texIds[0]
     }
 
     fun release() {
@@ -172,8 +233,12 @@ class MyRendererGL30(
         GLES30.glDeleteShader(vertexShader)
         GLES30.glDeleteShader(fragmentShader)
 
+        // Obtenim les ubicacions dels uniforms USANT "program" (variable local)
         mvpLocation = GLES30.glGetUniformLocation(program, "uMVP")
+        textureLocation = GLES30.glGetUniformLocation(program, "uTexture")
+
         if (mvpLocation == -1) error("Could not find uniform uMVP")
+
 
         return program
     }
@@ -196,32 +261,39 @@ class MyRendererGL30(
     }
 
     companion object {
+        // ── Vertex Shader ─────────────────────────────────────────────────────
+        // S'executa una vegada per cada vèrtex.
+        // Rep posició, normal i UV des del VBO (per atribut).
+        // Passa les UV interpolades al fragment shader.
         private const val VERTEX_SHADER_CODE =
             """#version 300 es
 
-                layout (location = 0) in vec3 aPosition;
-                layout (location = 1) in vec3 aColor;
+                layout (location = 0) in vec3 aPosition; //posició del vèrtex
+                layout (location = 1) in vec3 aNormal;   // normal (no s'usa ara, per a il·luminació futura)
+                layout(location = 2) in vec2 aTexCoord;  // coordenades UV
 
-                uniform mat4 uMVP;
-
-                out vec3 vColor;
+                uniform mat4 uMVP;  // Model × View × Projection
+                out vec2 vTexCoord; // passa les UV al fragment shader (s'interpola entre vèrtexs)
 
                 void main() {
                     gl_Position = uMVP * vec4(aPosition, 1.0);
-                    vColor = aColor;
+                    vTexCoord = aTexCoord;
                 }
             """
 
+        // ── Fragment Shader ───────────────────────────────────────────────────
+        // S'executa una vegada per cada fragment (pixel candidat).
+        // Llegeix el color de la textura en la posició UV interpolada.
         private const val FRAGMENT_SHADER_CODE =
             """#version 300 es
                 precision mediump float;
 
-                in vec3 vColor;
-
+                in vec2 vTexCoord;          // UV interpolades des del vertex shader
+                uniform sampler2D uTexture; // la textura (unitat 0)
                 out vec4 fragColor;
 
                 void main() {
-                    fragColor = vec4(vColor, 1.0);
+                    fragColor = texture(uTexture, vTexCoord);
                 }
             """
     }

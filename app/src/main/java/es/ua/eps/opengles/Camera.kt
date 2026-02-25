@@ -5,7 +5,7 @@ import android.opengl.Matrix
 class Camera(
     var eyeX: Float = 0f,
     var eyeY: Float = 0f,
-    var eyeZ: Float = 5f,
+    var eyeZ: Float = 15f, // quan + alt = allunya la càmera
     var targetX: Float = 0f,
     var targetY: Float = 0f,
     var targetZ: Float = 0f,
@@ -14,7 +14,7 @@ class Camera(
     var upZ: Float = 0f,
     var fovY: Float = 60f,
     var near: Float = 0.1f,
-    var far: Float = 10f
+    var far: Float = 50f // quan + alt = allunya la càmera
 ) {
     private var aspect: Float = 1f
 

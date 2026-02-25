@@ -6,9 +6,9 @@
     - [x] Textura
     - [x] Exportar modelo
 - App
-    - [ ] Carga modelo aplicación
-    - [ ] App lee y carga modelo desde archivo
-    - [ ] Cada parte del modelo deberá poder representarse como una malla independiente
+    - [x] Carga modelo aplicación
+    - [x] App lee y carga modelo desde archivo
+    - [x] Cada parte del modelo deberá poder representarse como una malla independiente
     - Movimiento y jerarquía transformaciones
         - [ ] Tanque completo se puede mover/rotar con gestos táctiles
         - [ ] Movimiento progresivo
