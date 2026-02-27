@@ -40,6 +40,8 @@ Se puede ver la demo del proyecto en la carpeta de este zip como demo_ContentPro
 ## Implementació
 ### Modelado
 He creado un modelo del personaje de Hora de Aventuras James Baxter con Blender.
+### Iluminación
+Lambert
 
 ### Código
 He usado la plantilla vase proporcionada por Moodle para empezar el proyecto.

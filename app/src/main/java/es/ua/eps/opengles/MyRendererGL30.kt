@@ -21,6 +21,10 @@ class MyRendererGL30(
     private var lastFrameNanos: Long = 0
     private val mvpMatrix = FloatArray(16)
 
+    private var modelLocation = 0      // uniform uModel al vertex shader
+    private var lightPosLocation = 0   // uniform uLightPos al fragment shader
+    private var lightColorLocation = 0 // uniform uLightColor al fragment shader
+
     override fun onSurfaceCreated(glUnused: GL10?, config: EGLConfig?) {
         GLES30.glClearColor(0f, 0f, 0f, 1f) // fons gris fosc
         GLES30.glEnable(GLES30.GL_DEPTH_TEST)                   // z-buffer: no dibuixa el que queda darrere
@@ -62,8 +66,22 @@ class MyRendererGL30(
 
             // MVP = Projection × View × World
             // worldMatrix() ja inclou la jerarquia (parent × local)
-            Matrix.multiplyMM(mvpMatrix, 0, vp, 0, model.worldMatrix(), 0)
-            GLES30.glUniformMatrix4fv(mvpLocation, 1, false, mvpMatrix, 0)
+//            Matrix.multiplyMM(mvpMatrix, 0, vp, 0, model.worldMatrix(), 0)
+//            GLES30.glUniformMatrix4fv(mvpLocation, 1, false, mvpMatrix, 0)
+
+
+            // Passar la matriu de model sola (per transformar normals a world space)
+            // worldMatrix() torna un FloatArray(16) nou cada vegada — guarda-la per no calcular-la dos cops
+            val worldMat = model.worldMatrix()
+            Matrix.multiplyMM(mvpMatrix, 0, vp, 0, worldMat, 0)
+            GLES30.glUniformMatrix4fv(mvpLocation,   1, false, mvpMatrix, 0)
+            GLES30.glUniformMatrix4fv(modelLocation, 1, false, worldMat,  0)
+
+            // Posició de la llum en world space (fixa, pots canviar-la)
+            GLES30.glUniform3f(lightPosLocation,   5f, 10f, 5f)
+            // Color de la llum (blanc)
+            GLES30.glUniform3f(lightColorLocation, 1f,  1f, 1f)
+
             // Add texture
             GLES30.glActiveTexture(GLES30.GL_TEXTURE0)
             GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, model.textureId)
@@ -236,6 +254,9 @@ class MyRendererGL30(
         // Obtenim les ubicacions dels uniforms USANT "program" (variable local)
         mvpLocation = GLES30.glGetUniformLocation(program, "uMVP")
         textureLocation = GLES30.glGetUniformLocation(program, "uTexture")
+        modelLocation      = GLES30.glGetUniformLocation(program, "uModel")
+        lightPosLocation   = GLES30.glGetUniformLocation(program, "uLightPos")
+        lightColorLocation = GLES30.glGetUniformLocation(program, "uLightColor")
 
         if (mvpLocation == -1) error("Could not find uniform uMVP")
 
@@ -270,13 +291,25 @@ class MyRendererGL30(
 
                 layout (location = 0) in vec3 aPosition; //posició del vèrtex
                 layout (location = 1) in vec3 aNormal;   // normal (no s'usa ara, per a il·luminació futura)
-                layout(location = 2) in vec2 aTexCoord;  // coordenades UV
+                layout (location = 2) in vec2 aTexCoord;  // coordenades UV
 
-                uniform mat4 uMVP;  // Model × View × Projection
-                out vec2 vTexCoord; // passa les UV al fragment shader (s'interpola entre vèrtexs)
+                uniform mat4 uMVP;   // Model × View × Projection
+                uniform mat4 uModel; // per transformar posició i normal a world space
+                
+                out vec2 vTexCoord;  // passa les UV al fragment shader (s'interpola entre vèrtexs)
+                out vec3 vNormal;    // normal en world space → al fragment shader
+                out vec3 vFragPos;   // posició del fragment en world space → al fragment shader
 
                 void main() {
                     gl_Position = uMVP * vec4(aPosition, 1.0);
+                    
+                    // Transformem la normal a world space
+                    // mat3(uModel) agafa els 3x3 de rotació+escala (ignora la translació)
+                    vNormal  = mat3(uModel) * aNormal;
+                
+                    // Posició del vèrtex en world space (per calcular la direcció a la llum)
+                    vFragPos = vec3(uModel * vec4(aPosition, 1.0));
+    
                     vTexCoord = aTexCoord;
                 }
             """
@@ -289,10 +322,36 @@ class MyRendererGL30(
                 precision mediump float;
 
                 in vec2 vTexCoord;          // UV interpolades des del vertex shader
+                in vec3 vNormal;
+                in vec3 vFragPos;
+                
                 uniform sampler2D uTexture; // la textura (unitat 0)
+                uniform vec3 uLightPos;    // posició de la llum en world space
+                uniform vec3 uLightColor;  // color de la llu
+                
                 out vec4 fragColor;
 
                 void main() {
+                    // 1. Normal normalitzada (la interpolació pot haver-la deformat lleugerament)
+                    vec3 N = normalize(vNormal);
+                
+                    // 2. Direcció des del fragment cap a la llum
+                    vec3 L = normalize(uLightPos - vFragPos);
+                
+                    // 3. Lambert: com d'alineats estan N i L
+                    //    dot(N,L) = 1 si apunten igual (llum de front), 0 si perpendicular, <0 si darrere
+                    //    max(..., 0.0) elimina valors negatius (cares en l'ombra no reben llum directa)
+                    float diff = max(dot(N, L), 0.0);
+                
+                    // 4. Color base de la textura
+                    vec3 texColor = texture(uTexture, vTexCoord).rgb;
+                
+                    // 5. Llum ambient: un mínim de llum per a que les zones en ombra no siguen negres
+                    vec3 ambient  = 0.2 * texColor;
+                
+                    // 6. Llum difusa: el color de la textura modulat per la intensitat Lambert
+                    vec3 diffuse  = diff * uLightColor * texColor;
+
                     fragColor = texture(uTexture, vTexCoord);
                 }
             """
