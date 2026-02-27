@@ -352,7 +352,8 @@ class MyRendererGL30(
                     // 6. Llum difusa: el color de la textura modulat per la intensitat Lambert
                     vec3 diffuse  = diff * uLightColor * texColor;
 
-                    fragColor = texture(uTexture, vTexCoord);
+                    // fragColor = texture(uTexture, vTexCoord); // antiga manera de mostrar la textura
+                    fragColor = vec4(ambient + diffuse, 1.0);  // mostra el valor Lambert pur en escala de grisos
                 }
             """
     }

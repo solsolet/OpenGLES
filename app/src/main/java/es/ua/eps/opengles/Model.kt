@@ -22,6 +22,8 @@ class Model(
     var texturePath: String = ""
     // Cavall fill de pilota
     var parent: Model? = null
+    // Model arrel de la jerarquia: rotar-lo afecta tots els fills
+    var rootModel: Model? = null
 
     fun modelMatrix(): FloatArray {
         Matrix.setIdentityM(modelMatrix, 0)

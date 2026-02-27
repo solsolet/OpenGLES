@@ -18,7 +18,7 @@
         - [ ] Zoom con gesto de pellizco (pinch).
     - Shaders:
         - [ ] Shaders deberá usa al menos una textura (por ejemplo, textura de color/base).
-        - [ ] Iluminación por fragmento (per-pixel), como mínimo un modelo difuso tipo Lambert, calculado en el fragment shader.
+        - [x] Iluminación por fragmento (per-pixel), como mínimo un modelo difuso tipo Lambert, calculado en el fragment shader.
         - [ ] Iluminación depende de la orientación real de la superficie (normales) y de la posición/ dirección de la luz.
 ### Opcional
 <!-- Pensar equivalent per a mi -->
