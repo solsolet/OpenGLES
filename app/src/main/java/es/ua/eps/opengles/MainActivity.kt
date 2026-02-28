@@ -97,6 +97,7 @@ class MainActivity : AppCompatActivity() {
             addModel(pilota) // 1r afegir pare
             addModel(cavall)
             rootModel = pilota  // ← la pilota és l'arrel; rotar-la arrossega el cavall
+            childModel = cavall
             // gameLoop: s'executa cada frame amb dt = temps en segons des de l'últim frame
             gameLoop = { dt ->
                 // Només rotem la pilota; el cavall la segueix per jerarquia

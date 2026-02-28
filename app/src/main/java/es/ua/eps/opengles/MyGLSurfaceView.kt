@@ -36,8 +36,10 @@ class MyGLSurfaceView(context: Context, attrs: android.util.AttributeSet? = null
                 // scaleFactor > 1 → dits s'allunyen → zoom in → acostem la càmera
                 // scaleFactor < 1 → dits s'acosten  → zoom out → allunyem la càmera
                 // (2 - scaleFactor) inverteix la relació: si scaleFactor=1.1, multipliquem per 0.9
+                val factor = detector.scaleFactor
                 queueEvent {
-                    s.camera.eyeZ *= (2f - detector.scaleFactor)
+                    // Dividim per scaleFactor: si dits s'allunyen (>1), eyeZ decreix
+                    s.camera.eyeZ /= (factor)
                     // Limitam el zoom per evitar que la càmera travesse el model o s'alluny infinitament
                     s.camera.eyeZ = s.camera.eyeZ.coerceIn(2f, 50f)
                 }
@@ -45,7 +47,10 @@ class MyGLSurfaceView(context: Context, attrs: android.util.AttributeSet? = null
             }
 
             override fun onScaleEnd(detector: ScaleGestureDetector) {
-                isScaling = false  // reactivem la rotació
+                isScaling = false  // reactivem la rotacióç
+                // Resetejem previousX/Y per evitar salt de rotació quan l'usuari torna a un sol dit després del pinch
+                previousX = 0f
+                previousY = 0f
             }
         })
 
@@ -54,38 +59,65 @@ class MyGLSurfaceView(context: Context, attrs: android.util.AttributeSet? = null
         // Sempre passem l'event al ScaleGestureDetector primer
         scaleDetector.onTouchEvent(event)
 
+        val screenWidth = width.toFloat()
+        val zoneWidth   = screenWidth / 4f  // cada zona lateral ocupa 1/4 de la pantalla
+
+        val x = event.x
+        val inLeftZone   = x < zoneWidth
+        val inRightZone  = x > screenWidth - zoneWidth
+        val inCenterZone = !inLeftZone && !inRightZone
+
         // La rotació manual s'aplica només amb un dit i si no estem fent pinch
         if (!isScaling && event.pointerCount == 1) {
-            val x = event.x
-            val y = event.y
+            //val x = event.x
+            //val y = event.y
 
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     // Guardem la posició inicial del dit
-                    previousX = x
-                    previousY = y
+                    previousX = event.x
+                    previousY = event.y
                 }
 
                 MotionEvent.ACTION_MOVE -> {
                     // Delta = diferència entre posició actual i anterior
-                    val dx = x - previousX
-                    val dy = y - previousY
+                    val dx = event.x - previousX
+                    val dy = event.y - previousY
 
                     val s = scene
+
                     if (s != null) {
                         // queueEvent: envia el canvi al GL thread de forma segura
                         // dy → rotació en X (arrossegar amunt/avall inclina el model)
                         // dx → rotació en Y (arrossegar esquerra/dreta gira el model)
-                        queueEvent {
-                            s.rootModel?.rotateDegrees(
-                                dy * rotationSensitivity,
-                                dx * rotationSensitivity,
-                                0f
-                            )
+//                        queueEvent {
+//                            s.rootModel?.rotateDegrees(
+//                                dy * rotationSensitivity,
+//                                dx * rotationSensitivity,
+//                                0f
+//                            )
+//                        }
+                        when {
+                            // Zona esquerra: girar el cavall a l'esquerra
+                            inLeftZone -> queueEvent {
+                                s.childModel?.rotateDegrees(0f, -60f * rotationSensitivity, 0f)
+                            }
+                            // Zona dreta: girar el cavall a la dreta
+                            inRightZone -> queueEvent {
+                                s.childModel?.rotateDegrees(0f, 60f * rotationSensitivity, 0f)
+                            }
+                            // Zona central: rotació global del conjunt
+                            inCenterZone -> queueEvent {
+                                s.rootModel?.rotateDegrees(
+                                    dy * rotationSensitivity,
+                                    dx * rotationSensitivity,
+                                    0f
+                                )
+                            }
                         }
                     }
-                    previousX = x
-                    previousY = y
+                    previousX = event.x
+                    previousY = event.y
                 }
 
                 MotionEvent.ACTION_UP,
@@ -98,6 +130,12 @@ class MyGLSurfaceView(context: Context, attrs: android.util.AttributeSet? = null
         }
 
         // true = hem consumit l'event (necessari per continuar rebent ACTION_MOVE)
+        return true
+    }
+
+    // Necessari per accessibilitat quan sobreescrius onTouchEvent
+    override fun performClick(): Boolean {
+        super.performClick()
         return true
     }
 }

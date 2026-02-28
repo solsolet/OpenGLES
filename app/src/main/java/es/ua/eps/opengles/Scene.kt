@@ -9,6 +9,7 @@ class Scene {
     var gameLoop: ((Float) -> Unit)? = null
 
     var rootModel: Model? = null    // rotar-lo afecta tots els fills
+    var childModel: Model? = null   // Model fill independent (cavall): pot girar per separat
 
     fun addModel(model: Model) {
         synchronized(this) {
