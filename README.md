@@ -10,11 +10,11 @@
     - [x] App lee y carga modelo desde archivo
     - [x] Cada parte del modelo deberá poder representarse como una malla independiente
     - Movimiento y jerarquía transformaciones
-        - [ ] Tanque completo se puede mover/rotar con gestos táctiles
+        - [x] Tanque completo se puede mover/rotar con gestos táctiles
         - [ ] Movimiento progresivo
         - [ ] "Torreta" (caballo) puede girar independientemente
     - Entrada táctil
-        - [ ] Rotación del modelo mediante arrastre con un dedo. 
+        - [x] Rotación del modelo mediante arrastre con un dedo. 
         - [ ] Zoom con gesto de pellizco (pinch).
     - Shaders:
         - [ ] Shaders deberá usa al menos una textura (por ejemplo, textura de color/base).

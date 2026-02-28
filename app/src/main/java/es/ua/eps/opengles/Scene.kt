@@ -8,6 +8,8 @@ class Scene {
 
     var gameLoop: ((Float) -> Unit)? = null
 
+    var rootModel: Model? = null    // rotar-lo afecta tots els fills
+
     fun addModel(model: Model) {
         synchronized(this) {
             models += model

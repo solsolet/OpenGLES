@@ -8,7 +8,8 @@ import es.ua.eps.opengles.databinding.ActivityMainBinding
 class MainActivity : AppCompatActivity() {
 
     private lateinit var binding: ActivityMainBinding
-    private lateinit var glSurfaceView: GLSurfaceView
+    // private lateinit var glSurfaceView: GLSurfaceView //element base
+    private lateinit var glSurfaceView: MyGLSurfaceView
     private var renderer30: MyRendererGL30? = null
     private var renderer20: MyRendererGL20? = null
 
@@ -38,6 +39,8 @@ class MainActivity : AppCompatActivity() {
             glSurfaceView.setRenderer(renderer20)
         }
         glSurfaceView.renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY // ~60fps
+        // Donem la scene a la vista per a que puga accedir als models i la càmera
+        glSurfaceView.scene = scene
     }
 
     private fun createScene(): Scene {
@@ -93,10 +96,13 @@ class MainActivity : AppCompatActivity() {
         return Scene().apply {
             addModel(pilota) // 1r afegir pare
             addModel(cavall)
+            rootModel = pilota  // ← la pilota és l'arrel; rotar-la arrossega el cavall
             // gameLoop: s'executa cada frame amb dt = temps en segons des de l'últim frame
             gameLoop = { dt ->
                 // Només rotem la pilota; el cavall la segueix per jerarquia
-                pilota.rotateDegrees(30f * dt, 45f * dt, 60f * dt) }
+                //pilota.rotateDegrees(30f * dt, 45f * dt, 60f * dt)
+                cavall.rotateDegrees(0f, 30f * dt, 0f)  // el cavall gira sol sobre ell1
+            }
         }
     }
 
