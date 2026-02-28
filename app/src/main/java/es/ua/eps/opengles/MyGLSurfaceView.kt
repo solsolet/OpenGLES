@@ -62,70 +62,81 @@ class MyGLSurfaceView(context: Context, attrs: android.util.AttributeSet? = null
         val screenWidth = width.toFloat()
         val zoneWidth   = screenWidth / 4f  // cada zona lateral ocupa 1/4 de la pantalla
 
-        val x = event.x
-        val inLeftZone   = x < zoneWidth
-        val inRightZone  = x > screenWidth - zoneWidth
-        val inCenterZone = !inLeftZone && !inRightZone
 
-        // La rotació manual s'aplica només amb un dit i si no estem fent pinch
-        if (!isScaling && event.pointerCount == 1) {
-            //val x = event.x
-            //val y = event.y
 
-            when (event.actionMasked) {
-                MotionEvent.ACTION_DOWN -> {
-                    // Guardem la posició inicial del dit
-                    previousX = event.x
-                    previousY = event.y
-                }
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                // 1r dit: Guardem la posició inicial del dit
+                previousX = event.x
+                previousY = event.y
+            }
 
-                MotionEvent.ACTION_MOVE -> {
+            MotionEvent.ACTION_POINTER_DOWN -> {
+                // 2n dit: comencem pinch, resetegem posicions per evitar salt
+                previousX = 0f
+                previousY = 0f
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                // La rotació manual s'aplica NOMÉS amb 1 dit i si no estem fent pinch
+                if (!isScaling && event.pointerCount == 1) {
+                    val x = event.x
+                    val y = event.y
                     // Delta = diferència entre posició actual i anterior
-                    val dx = event.x - previousX
-                    val dy = event.y - previousY
+                    val dx = x - previousX
+                    val dy = y - previousY
 
-                    val s = scene
+                    // Evitem salts quan previousX/Y son 0 (just després d'un pinch)
+                    if (previousX != 0f || previousY != 0f) {
+                        val inLeftZone   = x < zoneWidth
+                        val inRightZone  = x > screenWidth - zoneWidth
+                        val inCenterZone = !inLeftZone && !inRightZone
 
-                    if (s != null) {
+                        val s = scene
+
+                        if (s != null) {
                         // queueEvent: envia el canvi al GL thread de forma segura
                         // dy → rotació en X (arrossegar amunt/avall inclina el model)
                         // dx → rotació en Y (arrossegar esquerra/dreta gira el model)
-//                        queueEvent {
-//                            s.rootModel?.rotateDegrees(
-//                                dy * rotationSensitivity,
-//                                dx * rotationSensitivity,
-//                                0f
-//                            )
-//                        }
-                        when {
-                            // Zona esquerra: girar el cavall a l'esquerra
-                            inLeftZone -> queueEvent {
-                                s.childModel?.rotateDegrees(0f, -60f * rotationSensitivity, 0f)
-                            }
-                            // Zona dreta: girar el cavall a la dreta
-                            inRightZone -> queueEvent {
-                                s.childModel?.rotateDegrees(0f, 60f * rotationSensitivity, 0f)
-                            }
-                            // Zona central: rotació global del conjunt
-                            inCenterZone -> queueEvent {
-                                s.rootModel?.rotateDegrees(
-                                    dy * rotationSensitivity,
-                                    dx * rotationSensitivity,
-                                    0f
-                                )
+    //                        queueEvent {
+    //                            s.rootModel?.rotateDegrees(
+    //                                dy * rotationSensitivity,
+    //                                dx * rotationSensitivity,
+    //                                0f
+    //                            )
+    //                        }
+                            when {
+                                // Zona esquerra: girar el cavall a l'esquerra
+                                inLeftZone -> queueEvent {
+                                    s.childModel?.rotateDegrees(0f, -60f * rotationSensitivity, 0f)
+                                }
+                                // Zona dreta: girar el cavall a la dreta
+                                inRightZone -> queueEvent {
+                                    s.childModel?.rotateDegrees(0f, 60f * rotationSensitivity, 0f)
+                                }
+                                // Zona central: rotació global del conjunt
+                                inCenterZone -> queueEvent {
+                                    s.rootModel?.rotateDegrees(
+                                        dy * rotationSensitivity,
+                                        dx * rotationSensitivity,
+                                        0f
+                                    )
+                                }
                             }
                         }
                     }
                     previousX = event.x
                     previousY = event.y
                 }
+            }
 
-                MotionEvent.ACTION_UP,
-                MotionEvent.ACTION_CANCEL -> {
-                    // Resetejem per evitar salts en el pròxim toc
-                    previousX = 0f
-                    previousY = 0f
-                }
+            MotionEvent.ACTION_UP,
+            MotionEvent.ACTION_CANCEL -> {
+                // Resetejem per evitar salts en el pròxim toc
+                previousX = 0f
+                previousY = 0f
+                // performClick() és necessari per accessibilitat (elimina el warning)
+                performClick()
             }
         }
 

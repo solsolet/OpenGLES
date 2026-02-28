@@ -102,7 +102,7 @@ class MainActivity : AppCompatActivity() {
             gameLoop = { dt ->
                 // Només rotem la pilota; el cavall la segueix per jerarquia
                 //pilota.rotateDegrees(30f * dt, 45f * dt, 60f * dt)
-                cavall.rotateDegrees(0f, 30f * dt, 0f)  // el cavall gira sol sobre ell1
+                //cavall.rotateDegrees(0f, 30f * dt, 0f)  // el cavall gira sol sobre ell1
             }
         }
     }
