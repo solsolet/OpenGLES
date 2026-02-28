@@ -29,7 +29,8 @@
 - [ ] Permitir controlar el disparo mediante un botón en pantalla o un gesto.
 
 ## Demo
-Se puede ver la demo del proyecto en la carpeta de este zip como [demo_ContentProviders.mp4](demo_ContentProviders.mp4). Cualquier problema con la versión entregada por Moodle (tanto del proyecto como del README) se puede usar el repositorio donde se encuentra alojada la práctica: [https://github.com/solsolet/OpenGLES.git](https://github.com/solsolet/OpenGLES.git)
+Se puede ver la demo del proyecto en la carpeta de este zip como [demo_ContentProviders.mp4](demo_ContentProviders.mp4). Cualquier problema con la versión entregada por Moodle (tanto del proyecto como del README) se puede usar el repositorio donde se encuentra alojada la práctica: [https://github.com/solsolet/OpenGLES.git](https://github.com/solsolet/OpenGLES.git).
+Para probar la aplicación diretamente en un dispositivo Android (SDK <= 35) se puede instalar la APK: [OpenGL-app.apk](OpenGL-app.apk) o descargándola de [GitHub](https://github.com/solsolet/OpenGLES/releases/tag/base).
 
 ## 📋 Resumen de la arquitectura
 ```bash
